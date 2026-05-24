@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流水线 v2 · 多域AI工作流平台</title>
+<link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#f0f2f5;color:#1d2129}
+/* ===== Login ===== */
+.login-page{display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%)}
+.login-box{background:#fff;border-radius:20px;padding:48px 40px;width:420px;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+.login-box h1{font-size:24px;margin-bottom:4px;text-align:center}
+.login-box .sub{color:#86909c;text-align:center;margin-bottom:8px;font-size:14px}
+.login-box .domain-tag{text-align:center;margin-bottom:24px;font-size:13px;color:#165dff;background:#e8f3ff;padding:6px 12px;border-radius:8px;display:inline-block;width:100%}
+.login-box select{width:100%;padding:12px 16px;border:2px solid #e5e6eb;border-radius:12px;font-size:16px;margin-bottom:16px;outline:none;transition:border-color .3s;background:#fff}
+.login-box select:focus{border-color:#165dff}
+.login-box button{width:100%;padding:14px;background:#165dff;color:#fff;border:none;border-radius:12px;font-size:16px;cursor:pointer;transition:background .3s}
+.login-box button:hover{background:#0e42d2}
+/* ===== Layout ===== */
+.app{display:none;min-height:100vh}
+.app.active{display:flex}
+.sidebar{width:230px;background:#1d2129;color:#fff;padding:20px;display:flex;flex-direction:column;flex-shrink:0}
+.sidebar .logo{font-size:18px;font-weight:700;padding:12px 0 20px;border-bottom:1px solid rgba(255,255,255,0.1);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.sidebar .logo span{color:#4c9aff}
+.sidebar .user-info{font-size:13px;color:#86909c;margin-bottom:20px;line-height:1.6}
+.sidebar .user-info strong{color:#fff;font-size:15px}
+.sidebar .domain-selector{margin-bottom:20px}
+.sidebar .domain-selector label{font-size:11px;color:#86909c;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px}
+.sidebar .domain-selector select{width:100%;padding:8px 12px;border:1px solid rgba(255,255,255,0.15);border-radius:8px;font-size:13px;background:rgba(255,255,255,0.08);color:#fff;outline:none;cursor:pointer}
+.sidebar .domain-selector select option{background:#1d2129;color:#fff}
+.sidebar nav{flex:1}
+.sidebar nav a{display:flex;align-items:center;gap:10px;padding:12px 16px;color:#c9cdd4;text-decoration:none;border-radius:10px;margin-bottom:4px;font-size:14px;transition:all .2s;cursor:pointer}
+.sidebar nav a:hover{background:rgba(255,255,255,0.08);color:#fff}
+.sidebar nav a.active{background:rgba(76,154,255,0.15);color:#4c9aff}
+.sidebar nav a .badge{background:#f53f3f;color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;margin-left:auto}
+.sidebar .logout-btn{margin-top:auto;padding:12px 16px;color:#86909c;cursor:pointer;border-radius:10px;font-size:13px;transition:all .2s}
+.sidebar .logout-btn:hover{color:#f53f3f;background:rgba(245,63,63,0.1)}
+/* ===== Main ===== */
+.main{flex:1;padding:24px 32px;overflow-y:auto;max-height:100vh}
+.page{display:none}
+.page.active{display:block}
+.page-title{font-size:22px;font-weight:600;margin-bottom:4px}
+.page-sub{font-size:14px;color:#86909c;margin-bottom:24px}
+/* ===== Domain Banner ===== */
+.domain-banner{background:linear-gradient(135deg,#165dff,#0e42d2);color:#fff;border-radius:12px;padding:16px 20px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center}
+.domain-banner .domain-name{font-size:18px;font-weight:600}
+.domain-banner .domain-desc{font-size:13px;opacity:0.85}
+.domain-banner .domain-id{font-size:12px;background:rgba(255,255,255,0.2);padding:4px 12px;border-radius:6px}
+/* ===== Pipeline ===== */
+.pipeline-bar{display:flex;align-items:center;gap:0;background:#fff;border-radius:12px;padding:20px 24px;margin-bottom:24px;border:1px solid #e5e6eb;overflow-x:auto}
+.pipeline-step{display:flex;align-items:center;gap:12px;flex-shrink:0;opacity:0.4}
+.pipeline-step.active{opacity:1}
+.pipeline-step.done{opacity:0.6}
+.pipeline-step .step-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;background:#f2f3f5;color:#86909c;flex-shrink:0}
+.pipeline-step.active .step-icon{background:#165dff;color:#fff}
+.pipeline-step.done .step-icon{background:#00b42a;color:#fff}
+.pipeline-step .step-info{white-space:nowrap}
+.pipeline-step .step-name{font-size:13px;font-weight:600}
+.pipeline-step .step-count{font-size:11px;color:#86909c}
+.pipeline-arrow{color:#c9cdd4;font-size:14px;margin:0 16px;flex-shrink:0}
+/* ===== Stats ===== */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.stat-card{background:#fff;border-radius:12px;padding:20px;border:1px solid #e5e6eb}
+.stat-card .num{font-size:28px;font-weight:700}
+.stat-card .label{font-size:13px;color:#86909c;margin-top:4px}
+.stat-card.blue .num{color:#165dff}
+.stat-card.green .num{color:#00b42a}
+.stat-card.orange .num{color:#ff7d00}
+.stat-card.red .num{color:#f53f3f}
+/* ===== Task Cards ===== */
+.task-list{display:flex;flex-direction:column;gap:12px}
+.task-card{background:#fff;border-radius:12px;padding:20px 24px;border:1px solid #e5e6eb;transition:all .2s;cursor:pointer}
+.task-card:hover{border-color:#165dff;box-shadow:0 4px 12px rgba(22,93,255,0.1)}
+.task-card .task-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.task-card .task-title{font-size:16px;font-weight:600}
+.task-card .task-desc{font-size:13px;color:#86909c;margin-bottom:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.task-card .task-footer{display:flex;align-items:center;gap:12px;font-size:12px;color:#86909c;flex-wrap:wrap}
+.task-badge{padding:2px 10px;border-radius:6px;font-size:12px;font-weight:500}
+.task-badge.pending{background:#e8f3ff;color:#165dff}
+.task-badge.ai_done{background:#fff7e6;color:#ff7d00}
+.task-badge.review{background:#f0f5ff;color:#722ed1}
+.task-badge.done{background:#f0fff0;color:#00b42a}
+.task-badge.rejected{background:#fff0f0;color:#f53f3f}
+.task-badge.ai_working{background:#f0f5ff;color:#165dff}
+.skill-tag{display:inline-block;padding:1px 8px;border-radius:4px;background:#f0f5ff;color:#165dff;font-size:11px;margin-right:4px}
+/* ===== Modal ===== */
+.modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal-content{background:#fff;border-radius:16px;width:840px;max-width:95vw;max-height:85vh;overflow-y:auto;padding:32px}
+.modal-content h2{font-size:20px;margin-bottom:4px}
+.modal-content .task-meta{font-size:13px;color:#86909c;margin-bottom:20px;line-height:1.8}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#4e5969}
+.form-group textarea,.form-group input[type=text]{width:100%;padding:12px;border:2px solid #e5e6eb;border-radius:10px;font-size:14px;outline:none;transition:border-color .3s;resize:vertical;min-height:80px;font-family:inherit}
+.form-group textarea:focus,.form-group input[type=text]:focus{border-color:#165dff}
+.form-group textarea.ai-content{background:#f8faff;border-color:#d4e3ff;min-height:200px}
+.form-group textarea.skill-label{border:none;background:none;color:#165dff;font-size:12px;padding:0;margin-bottom:2px;min-height:auto;resize:none;font-weight:500}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:10px 20px;border-radius:10px;font-size:14px;font-weight:500;border:none;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:#165dff;color:#fff}
+.btn-primary:hover{background:#0e42d2}
+.btn-success{background:#00b42a;color:#fff}
+.btn-success:hover{background:#009a24}
+.btn-danger{background:#f53f3f;color:#fff}
+.btn-danger:hover{background:#cb2e2e}
+.btn-warning{background:#ff7d00;color:#fff}
+.btn-warning:hover{background:#e06e00}
+.btn-outline{background:transparent;color:#4e5969;border:1px solid #e5e6eb}
+.btn-outline:hover{background:#f2f3f5}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:6px}
+.btn:disabled{opacity:0.5;cursor:not-allowed}
+.log-list{font-size:13px;color:#4e5969}
+.log-item{padding:8px 0;border-bottom:1px solid #f2f3f5;display:flex;gap:8px;flex-wrap:wrap}
+.log-item .log-time{color:#86909c;white-space:nowrap;font-size:12px;min-width:80px}
+.log-item .log-action{color:#165dff;font-weight:500}
+.log-item .log-skill{color:#ff7d00;font-size:11px;background:#fff7e6;padding:0 6px;border-radius:4px}
+/* ===== Empty ===== */
+.empty-state{text-align:center;padding:60px 20px;color:#86909c}
+.empty-state i{font-size:48px;margin-bottom:16px;opacity:0.3}
+.empty-state p{font-size:15px}
+/* ===== Responsive ===== */
+@media(max-width:768px){
+.sidebar{width:60px;padding:12px 8px}
+.sidebar .logo span,.sidebar .user-info,.sidebar nav a span,.sidebar .domain-selector{display:none}
+.sidebar nav a{padding:12px;justify-content:center}
+.main{padding:16px}
+.stats-row{grid-template-columns:repeat(2,1fr)}
+.pipeline-bar{padding:12px;gap:8px}
+.pipeline-step .step-info{display:none}
+.modal-content{padding:20px;width:98vw}
+}
+</style>
+</head>
+<body>
+<!-- ====== Login ====== -->
+<div class="login-page" id="loginPage">
+  <div class="login-box">
+    <h1>流水线系统 v2</h1>
+    <div class="sub">多域AI工作流协作平台</div>
+    <div class="domain-tag" id="loginDomainTag">域: 从创意到发布</div>
+    <select id="loginDomain"><option value="">加载中...</option></select>
+    <select id="loginSelect"><option value="">请选择你的名字...</option></select>
+    <button onclick="login()"><i class="fas fa-sign-in-alt"></i> 进入系统</button>
+  </div>
+</div>
+
+<!-- ====== App ====== -->
+<div class="app" id="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo"><i class="fas fa-route" style="color:#4c9aff"></i> 流水线<span>.</span></div>
+    <div class="user-info">
+      <strong id="userName"></strong><br>
+      <span id="userRole"></span>
+    </div>
+    <div class="domain-selector">
+      <label>当前流程域</label>
+      <select id="sidebarDomain" onchange="switchDomain(this.value)">
+        <option value="">加载中...</option>
+      </select>
+    </div>
+    <nav>
+      <a class="active" onclick="switchPage('dashboard')"><i class="fas fa-home"></i><span>我的任务</span><span class="badge" id="taskBadge" style="display:none">0</span></a>
+      <a onclick="switchPage('pipeline')"><i class="fas fa-route"></i><span>流水线总览</span></a>
+      <a onclick="switchPage('all')"><i class="fas fa-list"></i><span>全部任务</span></a>
+      <a onclick="showCreate()"><i class="fas fa-plus"></i><span>新建任务</span></a>
+    </nav>
+    <div class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i> 退出</div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- Dashboard -->
+    <div class="page active" id="page-dashboard">
+      <div class="domain-banner" id="domainBanner">
+        <div>
+          <div class="domain-name" id="bannerDomainName">从创意到发布</div>
+          <div class="domain-desc" id="bannerDomainDesc">内容创作全流程</div>
+        </div>
+        <div class="domain-id" id="bannerDomainId">I2P</div>
+      </div>
+      <div class="pipeline-bar" id="pipelineBar"></div>
+      <div class="page-title"><i class="fas fa-inbox"></i> 我的任务</div>
+      <div class="page-sub" id="dashboardSub">等待处理的任务</div>
+      <div class="task-list" id="dashboardTasks"></div>
+    </div>
+
+    <!-- Pipeline Overview -->
+    <div class="page" id="page-pipeline">
+      <div class="page-title"><i class="fas fa-route"></i> 流水线总览</div>
+      <div class="page-sub" id="pipelineSub">当前域所有在途任务</div>
+      <div class="stats-row" id="statsRow"></div>
+      <div class="task-list" id="pipelineTasks"></div>
+    </div>
+
+    <!-- All Tasks -->
+    <div class="page" id="page-all">
+      <div class="page-title"><i class="fas fa-list"></i> 全部任务</div>
+      <div class="page-sub" id="allSub">所有历史任务</div>
+      <div class="task-list" id="allTasks"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ====== Task Detail Modal ====== -->
+<div class="modal" id="taskModal">
+  <div class="modal-content">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+      <div>
+        <h2 id="modalTitle">任务标题</h2>
+        <div class="task-meta">
+          <span id="modalRole">角色A</span> · <span id="modalStatus">待处理</span>
+          · 创建于 <span id="modalCreated"></span>
+          <br><span id="modalDomain" style="color:#165dff"></span>
+        </div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal()"><i class="fas fa-times"></i></button>
+    </div>
+
+    <div class="form-group">
+      <label>任务描述</label>
+      <p style="font-size:14px;color:#4e5969" id="modalDesc"></p>
+    </div>
+
+    <div id="reviewNoteArea" style="display:none">
+      <div class="form-group">
+        <label>审核备注</label>
+        <p style="font-size:14px;color:#f53f3f" id="modalReviewNote"></p>
+      </div>
+    </div>
+
+    <div id="skillUsedArea" style="display:none">
+      <div class="form-group">
+        <label>🧩 关联的技能</label>
+        <div id="skillUsedTags"></div>
+      </div>
+    </div>
+
+    <!-- 当前环节操作区 -->
+    <div id="currentSection" style="display:none">
+      <div class="form-group">
+        <label><span id="sectionLabel">📝 内容</span></label>
+        <textarea class="ai-content" id="aiOutput" readonly placeholder="AI生成的内容将显示在这里..."></textarea>
+      </div>
+      <div class="form-group">
+        <label><span id="finalLabel">✏️ 终稿（可编辑）</span></label>
+        <textarea id="finalOutput" placeholder="审核后编辑或直接填写..."></textarea>
+      </div>
+      <div class="btn-group" id="sectionActions"></div>
+    </div>
+
+    <!-- 审核操作 -->
+    <div id="sectionReview" style="display:none;margin-top:16px;padding-top:16px;border-top:2px solid #f2f3f5">
+      <div class="form-group">
+        <label>🔍 审核意见</label>
+        <textarea id="reviewNote" placeholder="填写审核意见（可选）"></textarea>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-success" onclick="approveTask()"><i class="fas fa-check-circle"></i> 通过 → 自动流转</button>
+        <button class="btn btn-danger" onclick="rejectTask()"><i class="fas fa-times-circle"></i> 打回修改</button>
+        <button class="btn btn-outline" onclick="retryTask()"><i class="fas fa-undo"></i> 重做（打回后点这个）</button>
+      </div>
+    </div>
+
+    <!-- 操作日志 -->
+    <div style="margin-top:20px">
+      <h3 style="font-size:15px;margin-bottom:12px;color:#4e5969"><i class="fas fa-history"></i> 操作记录</h3>
+      <div class="log-list" id="modalLogs"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== Create Modal ====== -->
+<div class="modal" id="createModal">
+  <div class="modal-content" style="max-width:500px">
+    <h2 style="margin-bottom:16px"><i class="fas fa-plus"></i> 新建任务</h2>
+    <div class="form-group">
+      <label>任务标题</label>
+      <input type="text" id="createTitle" placeholder="例如：新品发布视频">
+    </div>
+    <div class="form-group">
+      <label>任务描述</label>
+      <textarea id="createDesc" placeholder="简单描述一下任务内容..."></textarea>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="createTask()"><i class="fas fa-plus"></i> 创建</button>
+      <button class="btn btn-outline" onclick="closeCreate()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== State ====================
+let currentUser = null;
+let currentTaskId = null;
+let currentDomain = "I2P";
+let domainData = null;
+let domainSteps = [];
+
+// ==================== Init ====================
+async function init() {
+  // 从URL参数获取域
+  const params = new URLSearchParams(window.location.search);
+  const urlDomain = params.get("domain");
+  if (urlDomain) currentDomain = urlDomain;
+
+  await loadDomains();
+  await loadStaff();
+}
+
+async function loadDomains() {
+  const r = await fetch("/api/domains");
+  const domains = await r.json();
+  const sel1 = document.getElementById("loginDomain");
+  const sel2 = document.getElementById("sidebarDomain");
+  sel1.innerHTML = "";
+  sel2.innerHTML = "";
+  for (const [id, d] of Object.entries(domains)) {
+    sel1.innerHTML += `<option value="${id}" ${id === currentDomain ? "selected" : ""}>${d.name} (${id})</option>`;
+    sel2.innerHTML += `<option value="${id}" ${id === currentDomain ? "selected" : ""}>${d.name}</option>`;
+  }
+  sel1.innerHTML = `<option value="">-- 选择流程域 --</option>` + sel1.innerHTML;
+  updateDomainDisplay();
+}
+
+async function loadDomainFlow() {
+  const r = await fetch(`/api/domains/${currentDomain}/flow`);
+  const d = await r.json();
+  if (!d.ok) return;
+  domainData = d;
+  domainSteps = d.steps || [];
+  updateDomainDisplay();
+}
+
+function updateDomainDisplay() {
+  document.getElementById("loginDomainTag").textContent = `域: ${domainData ? domainData.name : currentDomain}`;
+  document.getElementById("bannerDomainName").textContent = domainData ? domainData.name : currentDomain;
+  document.getElementById("bannerDomainDesc").textContent = domainData ? domainData.description : "";
+  document.getElementById("bannerDomainId").textContent = currentDomain;
+}
+
+// ==================== Login ====================
+async function loadStaff() {
+  const r = await fetch("/api/staff");
+  const staff = await r.json();
+  const sel = document.getElementById("loginSelect");
+  sel.innerHTML = '<option value="">请选择你的名字...</option>';
+  staff.forEach(s => {
+    sel.innerHTML += `<option value="${s.name}">${s.name}</option>`;
+  });
+}
+
+async function login() {
+  const domainSel = document.getElementById("loginDomain");
+  const name = document.getElementById("loginSelect").value;
+  if (domainSel.value) currentDomain = domainSel.value;
+  if (!name) return alert("请选择你的名字");
+
+  const r = await fetch("/api/login", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name})});
+  const d = await r.json();
+  if (!d.ok) return alert(d.msg);
+
+  currentUser = d.user;
+  document.getElementById("loginPage").style.display = "none";
+  document.getElementById("app").classList.add("active");
+  document.getElementById("userName").textContent = d.user.name;
+  document.getElementById("userRole").textContent = `角色 ${d.user.role}`;
+
+  await loadDomainFlow();
+  await refreshAll();
+}
+
+function logout() {
+  fetch("/api/logout", {method:"POST"});
+  document.getElementById("app").classList.remove("active");
+  document.getElementById("loginPage").style.display = "flex";
+  currentUser = null;
+}
+
+// ==================== Domain Switch ====================
+async function switchDomain(domainId) {
+  if (!domainId) return;
+  currentDomain = domainId;
+  document.getElementById("sidebarDomain").value = domainId;
+  await loadDomainFlow();
+  await refreshAll();
+}
+
+// ==================== Page Switch ====================
+function switchPage(name) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll("nav a").forEach(a => a.classList.remove("active"));
+  document.getElementById("page-" + name).classList.add("active");
+  document.querySelector(`nav a[onclick*='${name}']`).classList.add("active");
+  if (name === "dashboard") loadDashboard();
+  if (name === "pipeline") { loadPipelineView(); loadStats(); }
+  if (name === "all") loadAllTasks();
+}
+
+async function refreshAll() {
+  loadDashboard();
+  loadPipelineView();
+  loadAllTasks();
+  loadStats();
+}
+
+// ==================== Dashboard ====================
+async function loadDashboard() {
+  if (!currentUser) return;
+  const r = await fetch(`/api/tasks?role=${currentUser.role}&domain=${currentDomain}`);
+  const tasks = await r.json();
+  const el = document.getElementById("dashboardTasks");
+  const sub = document.getElementById("dashboardSub");
+
+  const pending = tasks.filter(t => t.status !== "done");
+  sub.textContent = `共 ${pending.length} 个待处理任务`;
+
+  if (pending.length === 0) {
+    el.innerHTML = '<div class="empty-state"><i class="fas fa-check-circle"></i><p>当前域暂无待办 🎉</p></div>';
+    document.getElementById("taskBadge").style.display = "none";
+    return;
+  }
+
+  document.getElementById("taskBadge").style.display = "inline";
+  document.getElementById("taskBadge").textContent = pending.length;
+  el.innerHTML = pending.map(t => taskCard(t)).join("");
+
+  // 更新流水线栏
+  renderPipelineBar(tasks);
+}
+
+async function loadPipelineView() {
+  const r = await fetch(`/api/tasks?domain=${currentDomain}`);
+  const tasks = await r.json();
+  const active = tasks.filter(t => t.current_role !== "done" && t.status !== "done");
+  document.getElementById("pipelineTasks").innerHTML = active.length
+    ? active.map(t => taskCard(t)).join("")
+    : '<div class="empty-state"><i class="fas fa-route"></i><p>流水线上没有在途任务</p></div>';
+  document.getElementById("pipelineSub").textContent = `${domainData ? domainData.name : currentDomain} · 当前在途 ${active.length} 个`;
+  renderPipelineBar(tasks);
+}
+
+async function loadAllTasks() {
+  const r = await fetch(`/api/tasks?domain=${currentDomain}`);
+  const tasks = await r.json();
+  document.getElementById("allTasks").innerHTML = tasks.length
+    ? tasks.map(t => taskCard(t)).join("")
+    : '<div class="empty-state"><i class="fas fa-inbox"></i><p>该域下还没有任务</p></div>';
+  document.getElementById("allSub").textContent = `${domainData ? domainData.name : currentDomain} · 共 ${tasks.length} 个任务`;
+}
+
+async function loadStats() {
+  const r = await fetch(`/api/stats?domain=${currentDomain}`);
+  const s = await r.json();
+  const row = document.getElementById("statsRow");
+
+  let html = "";
+  const colors = ["blue", "orange", "red", "green"];
+  const stepNames = domainSteps.map(s => s.name);
+  // 加上待审核和已完成
+  const items = [
+    ...domainSteps.map((step, i) => ({num: s.pending || 0, label: step.name, color: colors[i % 4]})),
+    {num: s.review || 0, label: "待审核", color: "orange"},
+    {num: s.done || 0, label: "已完成", color: "green"},
+  ];
+  items.forEach(item => {
+    html += `<div class="stat-card ${item.color}"><div class="num">${item.num}</div><div class="label">${item.label}</div></div>`;
+  });
+  row.innerHTML = html;
+}
+
+function renderPipelineBar(tasks) {
+  if (!domainSteps || domainSteps.length === 0) {
+    document.getElementById("pipelineBar").innerHTML = "";
+    return;
+  }
+  const counts = {};
+  tasks.forEach(t => { counts[t.current_role] = (counts[t.current_role] || 0) + 1; });
+
+  let html = "";
+  domainSteps.forEach((step, i) => {
+    const count = counts[step.id] || 0;
+    const active = count > 0 ? "active" : "";
+    html += `<div class="pipeline-step ${active}">
+      <div class="step-icon">${step.id}</div>
+      <div class="step-info">
+        <div class="step-name">${step.name}</div>
+        <div class="step-count">${count}个任务</div>
+      </div>
+    </div>`;
+    if (i < domainSteps.length - 1) html += `<div class="pipeline-arrow"><i class="fas fa-chevron-right"></i></div>`;
+  });
+  document.getElementById("pipelineBar").innerHTML = html;
+}
+
+// ==================== Task Card ====================
+function taskCard(t) {
+  const statusLabel = statusName(t.status);
+  const roleName = getRoleDisplayName(t.current_role);
+  const truncated = t.description && t.description.length > 80 ? t.description.slice(0,80) + "..." : t.description || "";
+  return `<div class="task-card" onclick="openTask(${t.id})">
+    <div class="task-header">
+      <span class="task-title">#${t.id} ${escHtml(t.title)}</span>
+      <span><span class="task-badge ${t.status}">${statusLabel}</span></span>
+    </div>
+    ${t.description ? `<div class="task-desc">${escHtml(truncated)}</div>` : ""}
+    <div class="task-footer">
+      <span><i class="fas fa-user"></i> ${roleName}</span>
+      <span><i class="far fa-clock"></i> ${t.created_at || ""}</span>
+      ${t.domain_id ? `<span class="skill-tag">${t.domain_id}</span>` : ""}
+    </div>
+  </div>`;
+}
+
+function getRoleDisplayName(roleId) {
+  if (!domainSteps || !roleId) return roleId || "?";
+  const step = domainSteps.find(s => s.id === roleId);
+  return step ? step.name : roleId;
+}
+
+// ==================== Task Detail ====================
+async function openTask(taskId) {
+  currentTaskId = taskId;
+  const r = await fetch(`/api/tasks/${taskId}`);
+  const d = await r.json();
+  if (!d.ok) return alert(d.msg);
+  const task = d.task;
+  const logs = d.logs;
+
+  // 先加载当前域配置
+  if (task.domain_id && task.domain_id !== currentDomain) {
+    currentDomain = task.domain_id;
+    await loadDomainFlow();
+    document.getElementById("sidebarDomain").value = task.domain_id;
+  }
+
+  document.getElementById("modalTitle").textContent = `#${task.id} ${task.title}`;
+  document.getElementById("modalRole").textContent = `角色${task.current_role}: ${getRoleDisplayName(task.current_role)}`;
+  document.getElementById("modalStatus").textContent = statusName(task.status);
+  document.getElementById("modalCreated").textContent = task.created_at || "";
+  document.getElementById("modalDomain").textContent = `域: ${domainData ? domainData.name : task.domain_id}`;
+
+  document.getElementById("modalDesc").textContent = task.description || "无";
+
+  // 审核备注
+  if (task.reviewer_note) {
+    document.getElementById("reviewNoteArea").style.display = "block";
+    document.getElementById("modalReviewNote").textContent = task.reviewer_note;
+  } else {
+    document.getElementById("reviewNoteArea").style.display = "none";
+  }
+
+  // 填充数据
+  document.getElementById("aiOutput").value = task.ai_output || "";
+  document.getElementById("finalOutput").value = task.final_output || "";
+  document.getElementById("reviewNote").value = "";
+
+  // 当前环节操作区
+  const section = document.getElementById("currentSection");
+  const role = task.current_role;
+  const roleName = getRoleDisplayName(role);
+
+  if (role && role !== "done") {
+    section.style.display = "block";
+    document.getElementById("sectionLabel").textContent = `🤖 AI生成（${roleName}）`;
+    document.getElementById("finalLabel").textContent = `✏️ 终稿（${roleName}，可编辑）`;
+
+    const actions = document.getElementById("sectionActions");
+    let btnHtml = "";
+
+    // 不同状态显示不同操作
+    if (task.status !== "review" && task.status !== "done") {
+      // AI生成按钮（A/B角色有AI，其他角色手动填）
+      if (["A", "B"].includes(role)) {
+        btnHtml += `<button class="btn btn-primary" onclick="aiGenerate('${role}')"><i class="fas fa-magic"></i> AI生成</button>`;
+      }
+      btnHtml += `<button class="btn btn-success" onclick="submitTask('${role}')"><i class="fas fa-check"></i> 提交审核</button>`;
+      // 找下一个角色
+      const steps = domainSteps || [];
+      const idx = steps.findIndex(s => s.id === role);
+      if (idx >= 0 && idx < steps.length - 1) {
+        const nextId = steps[idx + 1].id;
+        btnHtml += `<button class="btn btn-outline" onclick="directForward('${nextId}')"><i class="fas fa-forward"></i> 直接流转到${steps[idx + 1].name}</button>`;
+      }
+    }
+    actions.innerHTML = btnHtml;
+  } else {
+    section.style.display = "none";
+  }
+
+  // 审核区
+  const reviewSection = document.getElementById("sectionReview");
+  if (task.status === "review") {
+    reviewSection.style.display = "block";
+  } else {
+    reviewSection.style.display = "none";
+  }
+
+  // 日志
+  const logEl = document.getElementById("modalLogs");
+  logEl.innerHTML = logs.map(l => {
+    const rName = getRoleDisplayName(l.role);
+    const skillTag = l.skill_used ? `<span class="log-skill">${escHtml(l.skill_used)}</span>` : "";
+    return `<div class="log-item">
+      <span class="log-time">${l.created_at}</span>
+      <span class="log-action">${rName}</span>
+      <span>${escHtml(l.action)}${l.detail ? ": " + escHtml(l.detail) : ""}</span>
+      ${skillTag}
+    </div>`;
+  }).join("") || "<div style='color:#86909c;font-size:13px'>暂无记录</div>";
+
+  document.getElementById("taskModal").classList.add("show");
+}
+
+function closeModal() {
+  document.getElementById("taskModal").classList.remove("show");
+  currentTaskId = null;
+}
+
+// ==================== Actions ====================
+async function aiGenerate(role) {
+  if (!currentTaskId) return;
+  const btn = event.target;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> AI生成中...';
+  try {
+    const r = await fetch(`/api/tasks/${currentTaskId}/ai-generate`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({role})
+    });
+    const d = await r.json();
+    if (!d.ok) return alert(d.msg);
+    document.getElementById("aiOutput").value = d.content;
+    if (d.skills_used && d.skills_used.length) {
+      alert(`✅ AI生成完成！使用了技能: ${d.skills_used.join(", ")}`);
+    } else {
+      alert("✅ AI生成完成！");
+    }
+    openTask(currentTaskId);
+  } catch(e) {
+    alert("生成失败: " + e.message);
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fas fa-magic"></i> AI生成';
+}
+
+async function submitTask(role) {
+  if (!currentTaskId) return;
+  const content = document.getElementById("finalOutput").value;
+  if (!content) return alert("请填写内容后再提交");
+
+  await fetch(`/api/tasks/${currentTaskId}/submit`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({role, content})
+  });
+  alert("✅ 已提交审核");
+  openTask(currentTaskId);
+  loadDashboard();
+}
+
+async function approveTask() {
+  if (!currentTaskId || !currentUser) return;
+  const note = document.getElementById("reviewNote").value;
+  await fetch(`/api/tasks/${currentTaskId}/approve`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({role: currentUser.role, note})
+  });
+  alert("✅ 审核通过，已自动流转到下一环节！");
+  closeModal();
+  await refreshAll();
+}
+
+async function rejectTask() {
+  if (!currentTaskId || !currentUser) return;
+  const note = document.getElementById("reviewNote").value || "需修改";
+  await fetch(`/api/tasks/${currentTaskId}/reject`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({role: currentUser.role, note})
+  });
+  alert("已打回修改");
+  closeModal();
+  await refreshAll();
+}
+
+async function retryTask() {
+  if (!currentTaskId) return;
+  const role = currentUser ? currentUser.role : "A";
+  await fetch(`/api/tasks/${currentTaskId}/retry`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({role})
+  });
+  alert("可重新提交");
+  openTask(currentTaskId);
+  loadDashboard();
+}
+
+async function directForward(targetRole) {
+  if (!currentTaskId) return;
+  const targetName = getRoleDisplayName(targetRole);
+  if (!confirm(`确定直接流转到「${targetName}」？跳过当前环节。`)) return;
+  await fetch(`/api/tasks/${currentTaskId}/direct-forward`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({target_role: targetRole})
+  });
+  alert(`✅ 已流转到「${targetName}」`);
+  closeModal();
+  await refreshAll();
+}
+
+// ==================== Create ====================
+function showCreate() {
+  document.getElementById("createTitle").value = "";
+  document.getElementById("createDesc").value = "";
+  document.getElementById("createModal").classList.add("show");
+}
+function closeCreate() {
+  document.getElementById("createModal").classList.remove("show");
+}
+
+async function createTask() {
+  const title = document.getElementById("createTitle").value;
+  const desc = document.getElementById("createDesc").value;
+  if (!title) return alert("请输入任务标题");
+  const r = await fetch("/api/tasks/create", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({title, description: desc, domain_id: currentDomain})
+  });
+  const d = await r.json();
+  if (!d.ok) return alert(d.msg);
+  alert(`✅ 任务创建成功！已转到「${d.next_role_name}」环节。`);
+  closeCreate();
+  await refreshAll();
+}
+
+// ==================== Helpers ====================
+function statusName(s) {
+  const map = {pending:"待处理", ai_working:"AI生成中", ai_done:"AI已生成", review:"待审核", approved:"已通过", rejected:"已打回", done:"已完成"};
+  return map[s] || s;
+}
+function escHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ==================== Init ====================
+init();
+
+// Click outside to close modals
+document.getElementById("taskModal").addEventListener("click", e => {
+  if (e.target === document.getElementById("taskModal")) closeModal();
+});
+document.getElementById("createModal").addEventListener("click", e => {
+  if (e.target === document.getElementById("createModal")) closeCreate();
+});
+</script>
+</body>
+</html>
